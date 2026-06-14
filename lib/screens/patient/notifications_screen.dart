@@ -224,7 +224,10 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                   _metaRow(
                     Icons.person_outline,
                     isArabic ? 'الطبيب' : 'Doctor',
-                    '${notif.metadata['doctorName']}',
+                    _safeMetaName(
+                      '${notif.metadata['doctorName']}',
+                      isArabic ? 'طبيبك' : 'Your doctor',
+                    ),
                   ),
                   const SizedBox(height: 8),
                 ],
@@ -232,7 +235,10 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                   _metaRow(
                     Icons.person_outline,
                     isArabic ? 'الممرضة' : 'Nurse',
-                    notif.metadata['nurseName'],
+                    _safeMetaName(
+                      '${notif.metadata['nurseName']}',
+                      isArabic ? 'الممرضة' : 'Nurse',
+                    ),
                   ),
                   const SizedBox(height: 8),
                 ],
@@ -267,6 +273,9 @@ class _NotificationsScreenState extends State<NotificationsScreen>
       },
     );
   }
+
+  String _safeMetaName(String value, String fallback) =>
+      ':'.allMatches(value).length == 2 ? fallback : value;
 
   Widget _metaRow(IconData icon, String label, String value) {
     return Row(

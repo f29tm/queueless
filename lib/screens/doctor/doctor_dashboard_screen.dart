@@ -1065,20 +1065,21 @@ class DoctorProfilePage extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF1F4FC),
-      body: StreamBuilder<DocumentSnapshot>(
-        stream: FirebaseFirestore.instance
-            .collection("users")
-            .doc(uid)
-            .snapshots(),
+      body: FutureBuilder<Map<String, dynamic>>(
+        future: EncryptionService.getDecryptedData(
+          collection: 'users',
+          docId: uid,
+          fields: ['name', 'email'],
+        ),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
-          if (!snapshot.hasData || !snapshot.data!.exists) {
+          if (!snapshot.hasData) {
             return const Center(child: Text("Doctor profile not found"));
           }
 
-          final data = snapshot.data!.data() as Map<String, dynamic>;
+          final data = snapshot.data!;
           final name      = data["name"]       ?? "Doctor";
           final specialty = data["specialty"]  ?? "Doctor";
           final hospital  = data["hospital"]   ?? "Not available";
@@ -1200,12 +1201,18 @@ class AppointmentCard extends StatelessWidget {
         .update({"status": newStatus});
 
     if (newStatus == "cancelled" && patientId.isNotEmpty) {
-      final doctorSnapshot = await FirebaseFirestore.instance
-          .collection("users")
-          .doc(FirebaseAuth.instance.currentUser?.uid)
-          .get();
-      final doctorName =
-          (doctorSnapshot.data()?["name"] as String?) ?? "Your doctor";
+      final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+      String doctorName = "Your doctor";
+      if (uid.isNotEmpty) {
+        final fields = await EncryptionService.getDecryptedData(
+          collection: 'users',
+          docId: uid,
+          fields: ['name'],
+        );
+        doctorName = (fields['name'] as String?)?.trim().isNotEmpty == true
+            ? fields['name'] as String
+            : "Your doctor";
+      }
 
       await NotificationService().notifyAppointmentCancelled(
         patientId: patientId,
@@ -1219,15 +1226,18 @@ class AppointmentCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<DocumentSnapshot>(
-      future: FirebaseFirestore.instance
-          .collection("users")
-          .doc(patientId)
-          .get(),
+    return FutureBuilder<Map<String, dynamic>>(
+      future: patientId.isNotEmpty
+          ? EncryptionService.getDecryptedData(
+              collection: 'users',
+              docId: patientId,
+              fields: ['name', 'email'],
+            ).catchError((Object _) => <String, dynamic>{})
+          : Future.value(<String, dynamic>{}),
       builder: (context, snap) {
-        final patientData = snap.data?.data() as Map<String, dynamic>?;
-        final patientName = patientData?["name"] ?? "Patient";
-        final patientEmail = patientData?["email"] ?? "";
+        final patientData = snap.data;
+        final patientName = (patientData?["name"] as String?) ?? "Patient";
+        final patientEmail = (patientData?["email"] as String?) ?? "";
 
         return Container(
           margin: const EdgeInsets.only(bottom: 18),
@@ -1406,12 +1416,18 @@ class ConsultationCard extends StatelessWidget {
         .update({"status": newStatus});
 
     if (newStatus == "cancelled" && patientId.isNotEmpty) {
-      final doctorSnapshot = await FirebaseFirestore.instance
-          .collection("users")
-          .doc(FirebaseAuth.instance.currentUser?.uid)
-          .get();
-      final doctorName =
-          (doctorSnapshot.data()?["name"] as String?) ?? "Your doctor";
+      final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+      String doctorName = "Your doctor";
+      if (uid.isNotEmpty) {
+        final fields = await EncryptionService.getDecryptedData(
+          collection: 'users',
+          docId: uid,
+          fields: ['name'],
+        );
+        doctorName = (fields['name'] as String?)?.trim().isNotEmpty == true
+            ? fields['name'] as String
+            : "Your doctor";
+      }
 
       await NotificationService().notifyConsultationCancelled(
         patientId: patientId,
@@ -1432,15 +1448,18 @@ class ConsultationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<DocumentSnapshot>(
-      future: FirebaseFirestore.instance
-          .collection("users")
-          .doc(patientId)
-          .get(),
+    return FutureBuilder<Map<String, dynamic>>(
+      future: patientId.isNotEmpty
+          ? EncryptionService.getDecryptedData(
+              collection: 'users',
+              docId: patientId,
+              fields: ['name', 'email'],
+            ).catchError((Object _) => <String, dynamic>{})
+          : Future.value(<String, dynamic>{}),
       builder: (context, snap) {
-        final patientData = snap.data?.data() as Map<String, dynamic>?;
-        final patientName = patientData?["name"] ?? "Patient";
-        final patientEmail = patientData?["email"] ?? "";
+        final patientData = snap.data;
+        final patientName = (patientData?["name"] as String?) ?? "Patient";
+        final patientEmail = (patientData?["email"] as String?) ?? "";
 
         return Container(
           margin: const EdgeInsets.only(bottom: 18),

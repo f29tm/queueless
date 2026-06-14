@@ -781,16 +781,28 @@ class _AppointmentCard extends StatelessWidget {
         ? _translateAppointmentDate(date)
         : date;
 
-    return FutureBuilder<List<DocumentSnapshot>>(
+    return FutureBuilder<List<Map<String, dynamic>>>(
       future: Future.wait([
-        FirebaseFirestore.instance.collection('users').doc(patientId).get(),
-        FirebaseFirestore.instance.collection('users').doc(doctorId).get(),
+        patientId.isNotEmpty
+            ? EncryptionService.getDecryptedData(
+                collection: 'users',
+                docId: patientId,
+                fields: ['name'],
+              ).catchError((Object _) => <String, dynamic>{})
+            : Future.value(<String, dynamic>{}),
+        doctorId.isNotEmpty
+            ? EncryptionService.getDecryptedData(
+                collection: 'users',
+                docId: doctorId,
+                fields: ['name', 'nameAr'],
+              ).catchError((Object _) => <String, dynamic>{})
+            : Future.value(<String, dynamic>{}),
       ]),
       builder: (context, snapshot) {
-        final patientData = snapshot.data?[0].data() as Map<String, dynamic>?;
-        final doctorData = snapshot.data?[1].data() as Map<String, dynamic>?;
+        final patientData = snapshot.data?[0];
+        final doctorData = snapshot.data?[1];
 
-        final patientName = patientData?['name'] as String? ?? 'Patient';
+        final patientName = (patientData?['name'] as String?) ?? 'Patient';
 
         final rawDoctorName = isArabic
             ? (doctorData?['nameAr'] ?? doctorData?['name'] ?? doctorName)
@@ -1192,17 +1204,29 @@ class _ConsultationCard extends StatelessWidget {
         : date;
     final String displayTime = isArabic ? _translateTime(time) : time;
 
-    return FutureBuilder<List<DocumentSnapshot>>(
+    return FutureBuilder<List<Map<String, dynamic>>>(
       future: Future.wait([
-        FirebaseFirestore.instance.collection('users').doc(patientId).get(),
-        FirebaseFirestore.instance.collection('users').doc(doctorId).get(),
+        patientId.isNotEmpty
+            ? EncryptionService.getDecryptedData(
+                collection: 'users',
+                docId: patientId,
+                fields: ['name'],
+              ).catchError((Object _) => <String, dynamic>{})
+            : Future.value(<String, dynamic>{}),
+        doctorId.isNotEmpty
+            ? EncryptionService.getDecryptedData(
+                collection: 'users',
+                docId: doctorId,
+                fields: ['name', 'nameAr'],
+              ).catchError((Object _) => <String, dynamic>{})
+            : Future.value(<String, dynamic>{}),
       ]),
       builder: (context, snapshot) {
-        final patientData = snapshot.data?[0].data() as Map<String, dynamic>?;
+        final patientData = snapshot.data?[0];
 
-        final doctorData = snapshot.data?[1].data() as Map<String, dynamic>?;
+        final doctorData = snapshot.data?[1];
 
-        final patientName = patientData?['name'] as String? ?? 'Patient';
+        final patientName = (patientData?['name'] as String?) ?? 'Patient';
 
         final rawDoctorName = isArabic
             ? (doctorData?['nameAr'] ?? doctorData?['name'] ?? doctorName)

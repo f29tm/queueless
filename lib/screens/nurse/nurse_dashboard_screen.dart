@@ -2169,21 +2169,22 @@ class NurseProfilePage extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF1F4FC),
-      body: StreamBuilder<DocumentSnapshot>(
-        stream: FirebaseFirestore.instance
-            .collection("users")
-            .doc(uid)
-            .snapshots(),
+      body: FutureBuilder<Map<String, dynamic>>(
+        future: EncryptionService.getDecryptedData(
+          collection: 'users',
+          docId: uid,
+          fields: ['name', 'email'],
+        ),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
 
-          if (!snapshot.hasData || !snapshot.data!.exists) {
+          if (!snapshot.hasData) {
             return const Center(child: Text("Nurse profile not found"));
           }
 
-          final data = snapshot.data!.data() as Map<String, dynamic>;
+          final data = snapshot.data!;
 
           final name = data["name"] ?? "Nurse";
           final hospital = data["hospital"] ?? "Not available";

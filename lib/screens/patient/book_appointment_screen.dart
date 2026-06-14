@@ -684,7 +684,8 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
             ],
           ),
           Positioned(
-            left: 8,
+            left: isArabic ? null : 8,
+            right: isArabic ? 8 : null,
             top: 0,
             bottom: 0,
             child: IconButton(
@@ -775,13 +776,49 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
     );
   }
 
+  Future<List<Map<String, dynamic>>> _loadDoctors() async {
+    final snap = await FirebaseFirestore.instance
+        .collection('users')
+        .where('department', isEqualTo: selectedDepartment)
+        .where('role', isEqualTo: 'doctor')
+        .get();
+
+    // Collect unique UIDs
+    final Map<String, String> uidToDocId = {};
+    for (final doc in snap.docs) {
+      final data = doc.data();
+      if (data['role'] == 'doctor') {
+        final uid = (data['uid'] ?? doc.id).toString();
+        if (uid.isNotEmpty) uidToDocId[uid] = doc.id;
+      }
+    }
+
+    // Decrypt name/nameAr for each doctor in parallel (patients don't need email)
+    final results = await Future.wait(
+      uidToDocId.keys.map((uid) => EncryptionService.getDecryptedData(
+            collection: 'users',
+            docId: uid,
+            fields: ['name', 'nameAr'],
+          )),
+    );
+
+    // Deduplicate by decrypted name
+    final Map<String, Map<String, dynamic>> byName = {};
+    for (final data in results) {
+      final name = (data['name'] ?? '').toString().toLowerCase().trim();
+      if (name.isEmpty) continue;
+      if (!byName.containsKey(name)) {
+        byName[name] = data;
+      } else if (data['nameAr'] != null && byName[name]!['nameAr'] == null) {
+        byName[name] = data;
+      }
+    }
+    return byName.values.toList();
+  }
+
   Widget _buildDoctorStep() {
-    return FutureBuilder<QuerySnapshot>(
-      future: FirebaseFirestore.instance
-          .collection('users')
-          .where('department', isEqualTo: selectedDepartment)
-          .where('role', isEqualTo: 'doctor')
-          .get(),
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _loadDoctors(),
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return Center(
@@ -798,34 +835,7 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
           return const Center(child: CircularProgressIndicator());
         }
 
-        final Map<String, QueryDocumentSnapshot> uniqueDoctors = {};
-
-        for (final doc in snapshot.data!.docs) {
-          final data = doc.data() as Map<String, dynamic>;
-          if (data['role'] == 'doctor') {
-            final uid = (data['uid'] ?? doc.id).toString();
-            if (uid.isNotEmpty) {
-              uniqueDoctors[uid] = doc;
-            }
-          }
-        }
-
-        // Second pass: deduplicate by name, prefer docs that have nameAr
-        final Map<String, QueryDocumentSnapshot> byName = {};
-        for (final doc in uniqueDoctors.values) {
-          final data = doc.data() as Map<String, dynamic>;
-          final name = (data['name'] ?? '').toString().toLowerCase().trim();
-          if (name.isEmpty) continue;
-          if (!byName.containsKey(name)) {
-            byName[name] = doc;
-          } else {
-            final existing = byName[name]!.data() as Map<String, dynamic>;
-            if (data['nameAr'] != null && existing['nameAr'] == null) {
-              byName[name] = doc;
-            }
-          }
-        }
-        final doctors = byName.values.toList();
+        final doctors = snapshot.data ?? [];
 
         if (doctors.isEmpty) {
           return Center(
@@ -861,10 +871,8 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
 
             const SizedBox(height: 22),
 
-            ...doctors.map((doc) {
-              final data = doc.data() as Map<String, dynamic>;
-
-              final uid = (data['uid'] ?? doc.id).toString();
+            ...doctors.map((data) {
+              final uid = (data['uid'] ?? '').toString();
 
               final doctorName = isArabic
                   ? (data['nameAr'] ?? data['name'] ?? 'طبيب').toString()
@@ -1317,18 +1325,19 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
       ),
       child: Row(
         children: [
-          Container(
-            margin: const EdgeInsets.only(right: 12),
-            child: OutlinedButton(
-              onPressed: previousStep,
-              style: OutlinedButton.styleFrom(
-                shape: const CircleBorder(),
-                padding: const EdgeInsets.all(16),
-                side: const BorderSide(color: Color(0xFFE5E7EB)),
+          if (!isArabic)
+            Container(
+              margin: const EdgeInsets.only(right: 12),
+              child: OutlinedButton(
+                onPressed: previousStep,
+                style: OutlinedButton.styleFrom(
+                  shape: const CircleBorder(),
+                  padding: const EdgeInsets.all(16),
+                  side: const BorderSide(color: Color(0xFFE5E7EB)),
+                ),
+                child: const Icon(Icons.arrow_back, color: Color(0xFF374151)),
               ),
-              child: const Icon(Icons.arrow_back, color: Color(0xFF374151)),
             ),
-          ),
           Expanded(
             child: ElevatedButton(
               onPressed: isSaving
@@ -1365,6 +1374,19 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
                     ),
             ),
           ),
+          if (isArabic)
+            Container(
+              margin: const EdgeInsets.only(left: 12),
+              child: OutlinedButton(
+                onPressed: previousStep,
+                style: OutlinedButton.styleFrom(
+                  shape: const CircleBorder(),
+                  padding: const EdgeInsets.all(16),
+                  side: const BorderSide(color: Color(0xFFE5E7EB)),
+                ),
+                child: const Icon(Icons.arrow_forward, color: Color(0xFF374151)),
+              ),
+            ),
         ],
       ),
     );

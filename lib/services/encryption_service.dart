@@ -70,6 +70,14 @@ class EncryptionService {
     await _fn('saveNotification').call({'userIds': userIds, 'data': data});
   }
 
+  // ─── Staff: encrypt PII fields in a staff/doctor/nurse profile ─────────────
+  static Future<void> saveStaffPII({
+    required String uid,
+    required Map<String, dynamic> data,
+  }) async {
+    await _fn('saveStaffPII').call({'uid': uid, 'data': data});
+  }
+
   // ─── Read + decrypt specific fields from any allowed collection ──────────
   static Future<Map<String, dynamic>> getDecryptedData({
     required String collection,

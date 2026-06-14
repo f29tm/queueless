@@ -50,27 +50,30 @@ class AuthProvider with ChangeNotifier {
       // ✅ Set display name so %DISPLAY_NAME% shows correctly in verification email
       await currentUser!.updateDisplayName(name);
 
+      // Build plaintext doc — omit name, email, fullName (they go through encryption)
+      final filteredExtra = Map<String, dynamic>.from(extraData)..remove('fullName');
       Map<String, dynamic> userData = {
         "uid": currentUser!.uid,
-        "name": name,
-        "email": email.trim(),
         "phone": phone,
         "role": "patient",
         "emailVerified": false,
         "createdAt": FieldValue.serverTimestamp(),
       };
-
-      userData.addAll(extraData);
+      userData.addAll(filteredExtra);
 
       await _firestore.collection("users").doc(currentUser!.uid).set(userData);
 
-      // Encrypt sensitive PII fields via Cloud Function before signing out
-      if (sensitiveData != null) {
-        await EncryptionService.saveUserPII(
-          uid: currentUser!.uid,
-          data: sensitiveData,
-        );
-      }
+      // Encrypt all sensitive PII via Cloud Function — name and email included
+      final mergedSensitive = <String, dynamic>{
+        'name': name,
+        'email': email.trim(),
+        'fullName': name,
+        ...?sensitiveData,
+      };
+      await EncryptionService.saveUserPII(
+        uid: currentUser!.uid,
+        data: mergedSensitive,
+      );
 
       await currentUser!.sendEmailVerification();
       await _auth.signOut();
@@ -140,6 +143,7 @@ class AuthProvider with ChangeNotifier {
       currentUser = cred.user;
 
       await _loadUserData();
+      await _encryptStaffPIIIfNeeded();
 
       return null;
     } on FirebaseAuthException catch (_) {
@@ -153,14 +157,42 @@ class AuthProvider with ChangeNotifier {
   // ✅ LOAD USER DATA
   Future<void> _loadUserData() async {
     if (currentUser == null) return;
+    try {
+      final decrypted = await EncryptionService.getDecryptedData(
+        collection: 'users',
+        docId: currentUser!.uid,
+        fields: ['name', 'fullName'],
+      );
+      userRole = decrypted['role'];
+      userName = decrypted['name'] ?? decrypted['fullName'];
+    } catch (_) {
+      // Fallback: direct read (returns encrypted string for new records,
+      // or plaintext for staff whose records haven't been migrated yet)
+      final doc = await _firestore.collection("users").doc(currentUser!.uid).get();
+      userRole = doc.data()?["role"];
+      userName = doc.data()?["name"] ?? doc.data()?["fullName"];
+    }
+  }
 
-    final doc = await _firestore
-        .collection("users")
-        .doc(currentUser!.uid)
-        .get();
+  // ─── Encrypt staff PII on first login (migrates manually-created records) ──
+  Future<void> _encryptStaffPIIIfNeeded() async {
+    if (currentUser == null) return;
+    final doc = await _firestore.collection("users").doc(currentUser!.uid).get();
+    final data = doc.data();
+    if (data == null) return;
 
-    userRole = doc.data()?["role"];
-    userName = doc.data()?["name"] ?? doc.data()?["fullName"];
+    final name = data['name'];
+    if (name == null) return;
+    // Already encrypted — nothing to do
+    if (name is String && name.split(':').length == 3) return;
+
+    final staffPII = <String, dynamic>{};
+    for (final field in ['name', 'nameAr', 'email']) {
+      if (data[field] != null) staffPII[field] = data[field];
+    }
+    if (staffPII.isNotEmpty) {
+      await EncryptionService.saveStaffPII(uid: currentUser!.uid, data: staffPII);
+    }
   }
 
   // ✅ SYNC EMAIL

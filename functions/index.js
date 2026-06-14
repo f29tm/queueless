@@ -47,7 +47,30 @@ exports.saveUserPII = onCall({ secrets: [ENCRYPTION_KEY] }, async (req) => {
   if (uid !== req.auth.uid) throw new HttpsError('permission-denied', 'UID mismatch');
 
   const key = Buffer.from(ENCRYPTION_KEY.value(), 'base64');
-  const encrypted = encryptFields(data, ['dob', 'nationality', 'gender', 'phone'], key);
+  const encrypted = encryptFields(data, ['name', 'email', 'fullName', 'dob', 'nationality', 'gender', 'phone'], key);
+
+  await admin.firestore().collection('users').doc(uid).set(encrypted, { merge: true });
+  return { success: true };
+});
+
+// ─── saveStaffPII — called on first login to encrypt existing staff records ──
+exports.saveStaffPII = onCall({ secrets: [ENCRYPTION_KEY] }, async (req) => {
+  if (!req.auth) throw new HttpsError('unauthenticated', 'Login required');
+  const { uid, data } = req.data;
+  if (uid !== req.auth.uid) throw new HttpsError('permission-denied', 'UID mismatch');
+
+  const callerSnap = await admin.firestore().collection('users').doc(uid).get();
+  const role = callerSnap.data()?.role;
+  if (!['nurse', 'doctor', 'staff'].includes(role)) {
+    throw new HttpsError('permission-denied', 'Staff only');
+  }
+
+  const key = Buffer.from(ENCRYPTION_KEY.value(), 'base64');
+  const encrypted = encryptFields(
+    data,
+    ['name', 'nameAr', 'email'],
+    key,
+  );
 
   await admin.firestore().collection('users').doc(uid).set(encrypted, { merge: true });
   return { success: true };
@@ -224,8 +247,17 @@ exports.getDecryptedData = onCall({ secrets: [ENCRYPTION_KEY] }, async (req) => 
       || docData.uid === req.auth.uid
       || docId === req.auth.uid; // users/{uid} — doc ID is the owner's UID
     const callerSnap = await admin.firestore().collection('users').doc(req.auth.uid).get();
-    const isStaff = ['nurse', 'doctor', 'staff'].includes(callerSnap.data()?.role);
-    if (!isOwner && !isStaff) throw new HttpsError('permission-denied', 'Access denied');
+    const callerRole = callerSnap.data()?.role;
+    const isStaff = ['nurse', 'doctor', 'staff'].includes(callerRole);
+
+    // Patients may read name/nameAr from doctor profiles (shown in appointment picker)
+    const targetIsStaff = ['nurse', 'doctor', 'staff'].includes(docData.role);
+    const onlyReadingNames = (fields || []).every(f => ['name', 'nameAr'].includes(f));
+    const patientReadingDoctorName = callerRole === 'patient' && targetIsStaff && onlyReadingNames;
+
+    if (!isOwner && !isStaff && !patientReadingDoctorName) {
+      throw new HttpsError('permission-denied', 'Access denied');
+    }
   }
 
   const key = Buffer.from(ENCRYPTION_KEY.value(), 'base64');

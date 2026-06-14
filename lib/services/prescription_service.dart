@@ -40,13 +40,18 @@ class Prescription {
     required this.active,
   });
 
-  Prescription copyWith({String? medicationName, String? dosageInstructions}) {
+  Prescription copyWith({
+    String? medicationName,
+    String? dosageInstructions,
+    String? prescribedByName,
+  }) {
     return Prescription(
       id: id, patientId: patientId, patientName: patientName,
       medicationName: medicationName ?? this.medicationName,
       dosageInstructions: dosageInstructions ?? this.dosageInstructions,
       timesPerDay: timesPerDay, startDate: startDate, endDate: endDate,
-      prescribedByUid: prescribedByUid, prescribedByName: prescribedByName,
+      prescribedByUid: prescribedByUid,
+      prescribedByName: prescribedByName ?? this.prescribedByName,
       totalDoses: totalDoses, doseTakenLog: doseTakenLog, active: active,
     );
   }
@@ -148,17 +153,24 @@ class PrescriptionService {
           .where((p) => p.active)
           .toList();
 
+      bool isEnc(String v) => ':'.allMatches(v).length == 2;
+
       final decrypted = await Future.wait(raw.map((p) async {
-        if (':'.allMatches(p.medicationName).length != 2) return p;
+        if (!isEnc(p.medicationName) &&
+            !isEnc(p.dosageInstructions) &&
+            !isEnc(p.prescribedByName)) {
+          return p;
+        }
         try {
           final d = await EncryptionService.getDecryptedData(
             collection: 'prescriptions',
             docId: p.id,
-            fields: ['medicationName', 'dosageInstructions'],
+            fields: ['medicationName', 'dosageInstructions', 'prescribedByName'],
           );
           return p.copyWith(
             medicationName: d['medicationName'] as String? ?? p.medicationName,
             dosageInstructions: d['dosageInstructions'] as String? ?? p.dosageInstructions,
+            prescribedByName: d['prescribedByName'] as String? ?? p.prescribedByName,
           );
         } catch (_) {
           return p;
@@ -180,8 +192,17 @@ class PrescriptionService {
     required int durationDays, // 0 = ongoing
   }) async {
     final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
-    final snap = await FirebaseFirestore.instance.collection('users').doc(uid).get();
-    final doctorName = (snap.data()?['name'] as String?) ?? 'Doctor';
+    String doctorName = 'Doctor';
+    if (uid.isNotEmpty) {
+      final fields = await EncryptionService.getDecryptedData(
+        collection: 'users',
+        docId: uid,
+        fields: ['name'],
+      );
+      doctorName = (fields['name'] as String?)?.trim().isNotEmpty == true
+          ? fields['name'] as String
+          : 'Doctor';
+    }
 
     final endDate = durationDays > 0 ? startDate.add(Duration(days: durationDays)) : null;
     final totalDoses = durationDays > 0 ? timesPerDay * durationDays : 0;

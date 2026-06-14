@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../../utils/wait_estimator.dart';
+import '../../services/encryption_service.dart';
 import '../../services/notification_service.dart';
 import 'appointment_arrival_screen.dart';
 
@@ -295,9 +296,18 @@ class _ArrivalCheckInScreenState extends State<ArrivalCheckInScreen> {
       // The patient's own position notification comes from the staff-side
       // fan-out (which knows the real rank) — only the nurses are told here.
       try {
-        final patientName =
-            FirebaseAuth.instance.currentUser?.displayName?.trim() ??
-            'A patient';
+        final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+        String patientName = 'A patient';
+        if (uid.isNotEmpty) {
+          final fields = await EncryptionService.getDecryptedData(
+            collection: 'users',
+            docId: uid,
+            fields: ['name'],
+          );
+          patientName = (fields['name'] as String?)?.trim().isNotEmpty == true
+              ? fields['name'] as String
+              : 'A patient';
+        }
         final noAI = existingData?['noAITriage'] == true;
 
         await NotificationService().notifyNursePatientArrival(

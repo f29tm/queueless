@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../../services/encryption_service.dart';
 import '../../services/notification_service.dart';
 
 class TriagePathScreen extends StatefulWidget {
@@ -29,11 +30,12 @@ class _TriagePathScreenState extends State<TriagePathScreen> {
         return;
       }
 
-      final userDoc = await FirebaseFirestore.instance
-          .collection('users')
-          .doc(uid)
-          .get();
-      final name = (userDoc.data()?['name'] as String?) ?? 'Unknown Patient';
+      final userFields = await EncryptionService.getDecryptedData(
+        collection: 'users',
+        docId: uid,
+        fields: ['name'],
+      );
+      final name = (userFields['name'] as String?) ?? 'Unknown Patient';
 
       final queueNumber =
           'Q${DateTime.now().millisecondsSinceEpoch.toString().substring(8)}';
