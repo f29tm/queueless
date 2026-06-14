@@ -1,3 +1,7 @@
 class ApiKeys {
   static const String gemini = 'YOUR_GEMINI_API_KEY_HERE';
+
+  // Shared secret for the triage ML API — must match the TRIAGE_API_KEY secret
+  // set on the HuggingFace Space. Ask the team lead for the value.
+  static const String triageApiKey = 'YOUR_TRIAGE_API_KEY_HERE';
 }

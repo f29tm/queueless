@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import '../config/api_keys.dart';
 import '../utils/triage_levels.dart';
 
 const String _baseUrl = 'https://f29tm-queueless-triage-api.hf.space';
@@ -137,6 +138,7 @@ class TriageService {
 
   static Map<String, String> get _headers => {
     'Content-Type': 'application/json',
+    'X-API-Key': ApiKeys.triageApiKey,
   };
 
   /// Calls Stage 1 prediction endpoint (symptoms only).
