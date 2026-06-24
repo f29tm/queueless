@@ -19,12 +19,14 @@ if (-not (Test-Path $keysFile)) {
 }
 
 # Matches both classic (AIza...) and new-format (AQ. ...) Gemini keys.
-$match = Select-String -Path $keysFile -Pattern "gemini\s*=\s*'([^']+)'"
-if (-not $match) {
+# Read as raw text (not Select-String) since the key may be wrapped across lines.
+$keysContent = Get-Content -Path $keysFile -Raw
+$match = [regex]::Match($keysContent, "gemini\s*=\s*'([^']+)'", 'Singleline')
+if (-not $match.Success) {
     Write-Host 'FAIL  No Gemini key found in lib/config/api_keys.dart' -ForegroundColor Red
     exit 1
 }
-$key = $match.Matches[0].Groups[1].Value
+$key = ($match.Groups[1].Value -replace '\s+', '')
 $model = 'gemini-2.5-flash'
 $base = "https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=$key"
 

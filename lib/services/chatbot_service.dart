@@ -74,11 +74,22 @@ Guidelines:
         'generationConfig': {'maxOutputTokens': 500},
       });
 
-      final response = await _client.post(
+      var response = await _client.post(
         uri,
         headers: {'Content-Type': 'application/json'},
         body: body,
       );
+
+      // 503 means Gemini is transiently overloaded, not a real failure; one
+      // short-delay retry clears most of these (Google's own guidance).
+      if (response.statusCode == 503) {
+        await Future.delayed(const Duration(seconds: 1));
+        response = await _client.post(
+          uri,
+          headers: {'Content-Type': 'application/json'},
+          body: body,
+        );
+      }
 
       if (response.statusCode != 200) {
         _history.removeLast();

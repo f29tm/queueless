@@ -171,9 +171,18 @@ Return the patient's words faithfully in chief_complaint meaning, but do not add
         },
       });
 
-      final response = await _client
+      var response = await _client
           .post(uri, headers: {'Content-Type': 'application/json'}, body: body)
           .timeout(_timeout);
+
+      // 503 means Gemini is transiently overloaded, not a real failure; one
+      // short-delay retry clears most of these (Google's own guidance).
+      if (response.statusCode == 503) {
+        await Future.delayed(const Duration(seconds: 1));
+        response = await _client
+            .post(uri, headers: {'Content-Type': 'application/json'}, body: body)
+            .timeout(_timeout);
+      }
 
       if (response.statusCode != 200) return null;
 
