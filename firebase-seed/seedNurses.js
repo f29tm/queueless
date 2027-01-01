@@ -8,12 +8,15 @@ admin.initializeApp({
 
 const db = admin.firestore();
 
+// Passwords are not kept in Git. Run "node rotateStaffPasswords.js" first: it saves
+// them in staffPasswords.json on your computer, and .gitignore keeps that file out.
+const staffPasswords = require("./staffPasswords.json");
+
 const nurses = [
   {
     staffId: "NUR1001",
     name: "Nurse Sara Ahmed",
     email: "queueless.nurse+test1001@gmail.com",
-    password: "Nurse123",
     hospital: "NMC Royal Hospital Khalifa City, Abu Dhabi",
     role: "nurse",
   },
@@ -21,7 +24,6 @@ const nurses = [
     staffId: "NUR1002",
     name: "Nurse Mariam Hassan",
     email: "queueless.nurse+test1002@gmail.com",
-    password: "Nurse123",
     hospital: "NMC Royal Hospital Khalifa City, Abu Dhabi",
     role: "nurse",
   },
@@ -29,7 +31,6 @@ const nurses = [
     staffId: "NUR1003",
     name: "Nurse Reem Ali",
     email: "queueless.nurse+test1003@gmail.com",
-    password: "Nurse123",
     hospital: "NMC Royal Hospital Khalifa City, Abu Dhabi",
     role: "nurse",
   },
@@ -37,7 +38,6 @@ const nurses = [
     staffId: "NUR1004",
     name: "Nurse Huda Saeed",
     email: "queueless.nurse+test1004@gmail.com",
-    password: "Nurse123",
     hospital: "NMC Royal Hospital Khalifa City, Abu Dhabi",
     role: "nurse",
   },
@@ -45,7 +45,6 @@ const nurses = [
     staffId: "NUR1005",
     name: "Nurse Aisha Khalid",
     email: "queueless.nurse+test1005@gmail.com",
-    password: "Nurse123",
     hospital: "NMC Royal Hospital Khalifa City, Abu Dhabi",
     role: "nurse",
   },
@@ -58,7 +57,7 @@ async function seedNurses() {
     try {
       userRecord = await admin.auth().createUser({
         email: nurse.email,
-        password: nurse.password,
+        password: staffPasswords[nurse.staffId],
         displayName: nurse.name,
       });
 

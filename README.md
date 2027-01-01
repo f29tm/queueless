@@ -7,11 +7,11 @@ a nurse adds vitals and the model reruns. Every decision is logged for audit.
 ## How it works
 
 1. Patient submits chief complaint, pain score, AVPU, and arrival mode via the app.
-2. **Stage 1** ML model classifies: Emergency / Urgent / Non-Urgent (75% accuracy —
-   intentional ceiling; patient self-report only).
+2. **Stage 1** ML model classifies: Emergency / Urgent / Non-Urgent, from
+   patient self-report only.
 3. Patient arrives, checks in. Queue number + estimated wait displayed immediately.
 4. Nurse records BP, HR, RR, O₂, temperature.
-5. **Stage 2** model reruns with vitals (92% accuracy). If result changes, nurse sees
+5. **Stage 2** model reruns with vitals. If result changes, nurse sees
    both predictions + confidence delta.
 6. Nurse confirms or overrides. Decision logged for audit trail.
 
